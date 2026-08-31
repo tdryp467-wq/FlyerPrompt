@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlyerPrompt Studio - イベントチラシ構成＆プロンプト生成ツール</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- QRCode.js library for dynamic live QR code generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- PDF.js library for direct client-side PDF text extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', 'Inter', sans-serif;
+    }
+    .font-display {
+      font-family: 'Zen Kaku Gothic New', 'Noto Sans JP', sans-serif;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Fly/Pulse animations */
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .animate-pulse-subtle {
+      animation: pulse-subtle 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+          <i data-lucide="layout-template" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            FlyerPrompt <span class="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-semibold">Studio</span>
+          </h1>
+          <p class="text-xs text-slate-500 hidden sm:block">A4/A1 イベントチラシ必要項目＆AIプロンプト作成支援</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Design Tone Selector (moved here from the left form) -->
+        <div class="relative inline-block text-left">
+          <select id="designTone" onchange="updateAll()" class="text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2 px-3 pr-8 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none">
+            <option value="スタンダード・モダン">🎨 スタンダード・モダン</option>
+            <option value="ナチュラル・オーガニック">🎨 ナチュラル・オーガニック</option>
+            <option value="ビジネス・フォーマル">🎨 ビジネス・フォーマル</option>
+            <option value="ポップ・カラフル">🎨 ポップ・カラフル</option>
+            <option value="高級感・エレガント">🎨 高級感・エレガント</option>
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-slate-500">
+            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          </div>
+        </div>
+
+        <button onclick="resetForm()" class="text-xs sm:text-sm text-slate-600 hover:text-rose-600 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 py-2 px-3 rounded-lg font-medium transition flex items-center gap-1.5 shadow-2xs" title="フォームを初期化">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">リセット</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT COLUMN: Form & Wizard (5 cols on lg) -->
+    <div class="lg:col-span-5 flex flex-col space-y-5">
+      
+      <!-- AI Document / PDF / Image / Clipboard Auto-Import Card -->
+      <div class="bg-gradient-to-br from-indigo-900 via-indigo-800 to-slate-900 rounded-2xl p-4 text-white shadow-md relative overflow-hidden">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="p-1.5 bg-indigo-500/30 rounded-lg text-indigo-300">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </span>
+            <h2 class="text-xs sm:text-sm font-bold tracking-wide">資料添付・テキスト貼付でAI自動入力</h2>
+          </div>
+          <span class="text-[10px] bg-indigo-500/40 text-indigo-200 px-2 py-0.5 rounded-full font-medium">Gemini 3 Flash</span>
+        </div>
+        <p class="text-[11px] text-slate-300 mb-3">
+          PDF企画書、チラシ画像、手書きメモ写真、またはコピーしたテキストを貼り付けるだけで、AIが各項目へ自動仕分け入力します。
+        </p>
+
+        <!-- Dropzone & File Input -->
+        <div id="dropzoneArea" onclick="document.getElementById('materialFileInput').click()" class="border-2 border-dashed border-indigo-400/50 hover:border-indigo-300 bg-white/5 hover:bg-white/10 rounded-xl p-3 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5">
+          <input type="file" id="materialFileInput" accept="application/pdf,image/*,text/*,.txt,.md,.json" class="hidden" onchange="handleFileUpload(event)">
+          <div class="flex items-center gap-2 text-indigo-200 text-xs font-semibold">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            <span id="uploadStatusText">PDF・画像・テキストファイルを選択 / ドロップ</span>
+          </div>
+          <span class="text-[10px] text-slate-400">対応形式: PDF, PNG, JPG, WEBP, TXT, MD (画面上でCtrl+V貼付も可能)</span>
+        </div>
+
+        <!-- Clipboard Quick Actions -->
+        <div class="mt-2.5 flex items-center justify-between gap-2">
+          <button type="button" onclick="openPasteModal()" class="flex-1 py-1.5 px-2.5 bg-indigo-600/80 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition flex items-center justify-center gap-1.5 shadow-2xs border border-indigo-400/30">
+            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+            <span>コピーしたテキストを直接貼る</span>
+          </button>
+          <button type="button" onclick="pasteFromClipboardDirect()" class="py-1.5 px-3 bg-white/10 hover:bg-white/20 text-indigo-200 hover:text-white rounded-lg text-xs font-medium transition flex items-center gap-1" title="クリップボードから即時読み取り">
+            <i data-lucide="clipboard" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">即時読込</span>
+          </button>
+        </div>
+
+        <div id="uploadLoader" class="hidden absolute inset-0 bg-indigo-950/90 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center z-10">
+          <div class="w-8 h-8 border-3 border-indigo-400 border-t-white rounded-full animate-spin mb-2"></div>
+          <p id="uploadLoaderText" class="text-xs font-bold text-white animate-pulse">資料の内容をAIが高速解析中...</p>
+          <p class="text-[10px] text-indigo-200 mt-0.5">イベント名、日時、料金、プログラム、登壇者等を抽出しています</p>
+        </div>
+      </div>
+
+      <!-- Progress / 12 Essential Checklist Summary Card -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="list-checks" class="w-4 h-4 text-indigo-600"></i>
+            チラシ必須12要素チェック
+          </h2>
+          <span id="completenessBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0/12 項目 (0%)</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mb-3">
+          <div id="completenessBar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-500" style="width:0%"></div>
+        </div>
+        <!-- 12 Essential Checklist Items Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] text-slate-600">
+          <div id="check-title" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 1. タイトル＆コピー</div>
+          <div id="check-datetime" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 2. 日時・会場</div>
+          <div id="check-map" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 3. 会場地図・アクセス</div>
+          <div id="check-fee" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 4. 参加費の表示</div>
+          <div id="check-deadline" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 5. 定員・締切日</div>
+          <div id="check-application" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 6. 申込方法/URL</div>
+          <div id="check-qrcode" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 7. QRコード生成</div>
+          <div id="check-program" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 8. タイムテーブル</div>
+          <div id="check-speaker" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 9. 講師・登壇者名</div>
+          <div id="check-notes" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 10. 持ち物・注意事項</div>
+          <div id="check-sns" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 11. SNS・タグ・問合せ</div>
+          <div id="check-sponsor" class="flex items-center gap-1 text-slate-400 truncate"><i data-lucide="circle" class="w-3 h-3 shrink-0"></i> 12. 主催/後援/ロゴ</div>
+        </div>
+      </div>
+
+      <!-- Main Input Form Container -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col flex-1">
+        <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="edit-3" class="w-4 h-4 text-indigo-600"></i>
+            イベントチラシ情報入力シート
+          </h3>
+          <span class="text-xs text-slate-400">掲載ON/OFF切り替え対応</span>
+        </div>
+
+        <form id="flyerForm" class="p-5 space-y-4 overflow-y-auto max-h-[calc(100vh-280px)] text-xs sm:text-sm">
+
+          <!-- 1. 基本設定（種別・サイズ・テイスト） -->
+          <div class="space-y-3 pb-3 border-b border-slate-100">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">イベント種別</label>
+                <select id="eventType" onchange="updateAll()" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  <option value="地域マルシェ・フードフェス">地域マルシェ・フードフェス</option>
+                  <option value="ビジネスセミナー・カンファレンス">ビジネスセミナー・カンファレンス</option>
+                  <option value="音楽ライブ・野外フェス">音楽ライブ・野外フェス</option>
+                  <option value="親子ワークショップ・体験教室">親子ワークショップ・体験教室</option>
+                  <option value="展示会・アート・写真展">展示会・アート・写真展</option>
+                  <option value="その他イベント">その他イベント</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">用紙サイズ</label>
+                <select id="paperSize" onchange="updateAll()" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  <option value="A4 縦型（ポートレート）" selected>A4 縦型（ポートレート）</option>
+                  <option value="A4 横型（ランドスケープ）">A4 横型（ランドスケープ）</option>
+                  <option value="A1 縦型（ポスター）">A1 縦型（ポスター）</option>
+                  <option value="SNS用 正方形（1080×1080）">SNS用 正方形（1080×1080）</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">イベント名 <span class="text-rose-500">*</span></label>
+              <input type="text" id="eventTitle" oninput="updateAll()" placeholder="例: 杜のパンマルシェ2026" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 font-semibold focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">サブタイトル</label>
+              <div class="flex gap-2">
+                <input type="text" id="eventSubtitle" oninput="updateAll()" placeholder="例: 秋の収穫を祝う、森のパンとくらしの祭典" class="flex-1 w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <button type="button" id="btnAiRefine" onclick="requestAiRefinement()" class="shrink-0 px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition" title="AIでサブタイトル・コピー・見どころをブラッシュアップ">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">AI推敲</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-700">メインキャッチコピー <span class="text-rose-500">*</span></label>
+                <button type="button" id="btnAiCatchphrase" onclick="generateCatchphraseSuggestions()" class="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i>
+                  AIでコピー案を5パターン生成
+                </button>
+              </div>
+              <input type="text" id="catchCopy" oninput="updateAll()" placeholder="例: 焼きたての香りに、誘われて。" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+
+              <div id="catchphraseSuggestionBox" class="hidden mt-2 p-2.5 bg-indigo-50/60 border border-indigo-100 rounded-xl">
+                <div id="catchphrasePills" class="grid grid-cols-1 gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 日時・場所・会場地図・アクセス案内 -->
+          <div class="space-y-3 pb-3 border-b border-slate-100">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">開催日時 <span class="text-rose-500">*</span></label>
+              <input type="text" id="eventDate" oninput="updateAll()" placeholder="例: 2026年10月18日(日) 10:00〜16:00 (開場 9:30 / 雨天決行)" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">開催場所・施設名 <span class="text-rose-500">*</span></label>
+                <input type="text" id="eventLocation" oninput="updateAll()" placeholder="例: 笛吹市ふれあい森林公園 多目的広場" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-700">会場地図・アクセス案内</label>
+                  <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                    <input type="checkbox" id="incMapAccess" checked onchange="toggleField('MapAccess'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                    <span>掲載する</span>
+                  </label>
+                </div>
+                <input type="text" id="eventMapAccess" oninput="updateAll()" placeholder="例: JR石和温泉駅より無料シャトルバス10分 / 無料駐車場200台" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              </div>
+            </div>
+
+            <!-- TARGET AUDIENCE (Selective inclusion starts here) -->
+            <div class="pt-1">
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-700">ターゲット層（呼びかけ文・誰に向けたチラシか）</label>
+                <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                  <input type="checkbox" id="incTarget" checked onchange="toggleField('Target'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                  <span>掲載する</span>
+                </label>
+              </div>
+              <input type="text" id="eventTarget" oninput="updateAll()" placeholder="例: 近隣のファミリー層、パン好きの方、週末のお出かけ先を探している方" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- 4. 参加費・定員・締切日・申込方法＆QRコード自動生成 -->
+          <div class="space-y-3 pb-3 border-b border-slate-100">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-700">参加費の表示 (税込/無料など)</label>
+                  <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                    <input type="checkbox" id="incFee" checked onchange="toggleField('Fee'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                    <span>掲載する</span>
+                  </label>
+                </div>
+                <input type="text" id="eventFee" oninput="updateAll()" placeholder="例: 入場無料（体験ワークショップのみ材料費500円・税込）" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-700">定員・締切日</label>
+                  <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                    <input type="checkbox" id="incCapacityDeadline" checked onchange="toggleField('CapacityDeadline'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                    <span>掲載する</span>
+                  </label>
+                </div>
+                <input type="text" id="eventCapacityDeadline" oninput="updateAll()" placeholder="例: 定員先着150名（申込締切: 2026年10月10日(土) 23:59まで）" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              </div>
+            </div>
+
+            <!-- QR Code Generator & Application URL Container -->
+            <div id="sectionApplication" class="bg-indigo-50/50 border border-indigo-200/80 rounded-xl p-3.5 space-y-3 transition">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="qr-code" class="w-4 h-4 text-indigo-600"></i>
+                  申込方法 / 申込URL＆QRコード自動生成
+                </label>
+                <label class="flex items-center gap-1 text-[11px] text-indigo-700 font-semibold cursor-pointer">
+                  <input type="checkbox" id="incApplication" checked onchange="toggleField('Application'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                  <span>掲載する</span>
+                </label>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2 space-y-2">
+                  <div>
+                    <label class="text-[11px] text-slate-600 font-semibold block mb-0.5">申込方法の説明テキスト</label>
+                    <input type="text" id="eventApplication" oninput="updateAll()" placeholder="例: 右記QRコードまたは公式特設サイトより事前申込受付中（先着順）" class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  </div>
+                  <div>
+                    <label class="text-[11px] text-slate-600 font-semibold block mb-0.5">申込先・案内URL (コピペ用)</label>
+                    <input type="url" id="eventQrUrl" oninput="generateQrCodeLive(); updateAll();" placeholder="https://example.com/apply" value="https://example.com/apply" class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-mono text-indigo-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  </div>
+                </div>
+
+                <!-- QR Live Display Box -->
+                <div class="flex flex-col items-center justify-center p-2.5 bg-white rounded-lg border border-slate-200 shadow-2xs">
+                  <div id="liveQrContainer" class="p-1 bg-white flex items-center justify-center"></div>
+                  <button type="button" onclick="downloadQrCode()" class="mt-2 text-[10px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 hover:underline">
+                    <i data-lucide="download" class="w-3 h-3"></i> QR画像を保存
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. プログラム・タイムテーブル ＆ 講師・登壇者名 -->
+          <div class="space-y-3 pb-3 border-b border-slate-100">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-700">プログラム・タイムテーブル</label>
+                <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                  <input type="checkbox" id="incTimetable" checked onchange="toggleField('Timetable'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                  <span>掲載する</span>
+                </label>
+              </div>
+              <textarea id="eventTimetable" oninput="updateAll()" rows="3" placeholder="10:00〜 オープニング＆マルシェスタート&#10;11:30〜 親子パン作り体験教室（第1部）&#10;13:30〜 アコースティック生ライブ演奏&#10;15:00〜 特製パン抽選会＆フィナーレ" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-700">講師・登壇者・出演者名＆肩書</label>
+                <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                  <input type="checkbox" id="incSpeakers" checked onchange="toggleField('Speakers'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                  <span>掲載する</span>
+                </label>
+              </div>
+              <input type="text" id="eventSpeakers" oninput="updateAll()" placeholder="例: 特別ゲスト講師: 山田 太郎 氏（ベーカリーマスター / 〇〇研究所 代表）" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-700">主な見どころ・出店・特典内容</label>
+                <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                  <input type="checkbox" id="incHighlights" checked onchange="toggleField('Highlights'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                  <span>掲載する</span>
+                </label>
+              </div>
+              <textarea id="eventHighlights" oninput="updateAll()" rows="2" placeholder="・全国の人気ベーカリー20店舗が集結&#10;・限定オリジナルブレンドコーヒー販売&#10;・先着100名様に特製トートバッグプレゼント" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+            </div>
+          </div>
+
+          <!-- 6. 持ち物・注意事項 ＆ SNS・ハッシュタグ -->
+          <div class="space-y-3 pb-3 border-b border-slate-100">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-700">持ち物・注意事項・雨天対応</label>
+                <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                  <input type="checkbox" id="incNotes" checked onchange="toggleField('Notes'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                  <span>掲載する</span>
+                </label>
+              </div>
+              <textarea id="eventNotes" oninput="updateAll()" rows="2" placeholder="【持ち物】エコバッグ・手拭きタオル・レジャーシート&#10;【注意事項】小雨決行・荒天中止（当日朝7時に公式SNSにて告知）/ 会場内は全面禁煙 / ペット同伴可（リード必須）" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-700">公式SNSアカウント・ハッシュタグ</label>
+                <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                  <input type="checkbox" id="incSns" checked onchange="toggleField('Sns'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                  <span>掲載する</span>
+                </label>
+              </div>
+              <input type="text" id="eventSns" oninput="updateAll()" placeholder="例: Instagram: @mori_marche_sample / X: @mori_fes / #杜のマルシェ2026 #山梨パンフェス" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+          </div>
+
+          <!-- 7. ロゴ配置指定（主催者・後援・協賛）＆ 問い合わせ先 -->
+          <div class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-700">主催者名 ＆ ロゴ配置指定 <span class="text-rose-500">*</span></label>
+                  <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                    <input type="checkbox" id="incOrganizer" checked onchange="toggleField('Organizer'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                    <span>掲載する</span>
+                  </label>
+                </div>
+                <input type="text" id="eventOrganizer" oninput="updateAll()" placeholder="例: 主催: 杜のマルシェ実行委員会（※左下に主催者ロゴ配置）" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-700">後援・協賛ロゴ・クレジット</label>
+                  <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                    <input type="checkbox" id="incSponsors" checked onchange="toggleField('Sponsors'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                    <span>掲載する</span>
+                  </label>
+                </div>
+                <input type="text" id="eventSponsors" oninput="updateAll()" placeholder="例: 後援: 笛吹市 / 協賛: 〇〇製粉・△△信用金庫（※下部フッターに協賛各社ロゴ横並び配置）" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-700">問い合わせ先（TEL / Mail / 窓口名） <span class="text-rose-500">*</span></label>
+                <label class="flex items-center gap-1 text-[11px] text-slate-500 font-medium cursor-pointer">
+                  <input type="checkbox" id="incContact" checked onchange="toggleField('Contact'); updateAll();" class="rounded text-indigo-600 focus:ring-indigo-500">
+                  <span>掲載する</span>
+                </label>
+              </div>
+              <input type="text" id="eventContact" oninput="updateAll()" placeholder="例: 杜のマルシェ事務局 TEL: 055-000-0000 (平日10:00〜17:00) / Email: info@example.com" class="w-full bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Live Preview & Prompt Output (7 cols on lg) -->
+    <div class="lg:col-span-7 flex flex-col space-y-5">
+
+      <!-- Live Wireframe Preview -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="p-4 bg-slate-50 border-b border-slate-200">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="layout" class="w-4 h-4 text-indigo-600"></i>
+            レイアウト・プレビュー（ワイヤーフレーム）
+          </h3>
+        </div>
+
+        <div class="p-4 sm:p-6 bg-slate-100/60">
+          <div class="max-w-md mx-auto bg-white rounded-xl border border-slate-300 shadow-md overflow-hidden">
+            <!-- Top zone -->
+            <div class="p-4 bg-gradient-to-br from-indigo-50 to-white border-b border-dashed border-slate-300 text-center space-y-1.5">
+              <div id="previewTitle" class="text-lg font-black text-slate-900 leading-tight font-display">（イベント名未入力）</div>
+              <div id="previewSubtitle" class="text-xs text-slate-500 font-medium">（サブタイトル未入力）</div>
+              <div id="previewCatchCopy" class="mt-1.5 inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 text-xs font-bold text-amber-700"></div>
+              <div id="previewTargetBox" class="hidden mt-1">
+                <span id="previewTarget" class="text-[10px] text-indigo-600 font-semibold"></span>
+              </div>
+            </div>
+
+            <!-- Middle zone -->
+            <div id="previewMiddleZone" class="p-3 space-y-2 border-b border-dashed border-slate-300">
+              <div id="previewSpeakersBox" class="hidden bg-slate-50 rounded-lg p-2 border border-slate-200">
+                <div class="text-[9px] font-bold text-indigo-500 mb-0.5">講師・登壇者</div>
+                <div id="previewSpeakers" class="text-[11px] text-slate-700"></div>
+              </div>
+              <div id="previewHighlightsBox" class="hidden bg-slate-50 rounded-lg p-2 border border-slate-200">
+                <div class="text-[9px] font-bold text-indigo-500 mb-0.5">見どころ</div>
+                <div id="previewHighlights" class="text-[11px] text-slate-700 whitespace-pre-line"></div>
+              </div>
+              <div id="previewTimetableBox" class="hidden bg-slate-50 rounded-lg p-2 border border-slate-200">
+                <div class="text-[9px] font-bold text-indigo-500 mb-0.5">タイムテーブル</div>
+                <div id="previewTimetable" class="text-[11px] text-slate-700 whitespace-pre-line"></div>
+              </div>
+              <div id="previewNotesBox" class="hidden bg-slate-50 rounded-lg p-2 border border-slate-200">
+                <div class="text-[9px] font-bold text-indigo-500 mb-0.5">持ち物・注意事項</div>
+                <div id="previewNotes" class="text-[11px] text-slate-700 whitespace-pre-line"></div>
+              </div>
+            </div>
+
+            <!-- Bottom zone -->
+            <div class="p-3 space-y-2 bg-slate-50">
+              <div class="flex items-center gap-1.5 text-xs text-slate-800 font-semibold">
+                <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+                <span id="previewDate">未定</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs text-slate-800 font-semibold">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i>
+                <span id="previewLocation">未定</span>
+              </div>
+              <div id="previewMapAccessBox" class="hidden text-[10px] text-slate-500 pl-5 -mt-1">
+                <span id="previewMapAccess"></span>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <span id="previewFeeBox" class="hidden text-[10px] bg-white border border-slate-200 rounded-full px-2 py-0.5 font-semibold text-slate-700"><span id="previewFee"></span></span>
+                <span id="previewCapacityDeadlineBox" class="hidden text-[10px] bg-white border border-slate-200 rounded-full px-2 py-0.5 font-semibold text-slate-700"><span id="previewCapacityDeadline"></span></span>
+              </div>
+
+              <div id="previewApplicationBox" class="hidden flex items-center justify-between gap-2 bg-white rounded-lg p-2 border border-indigo-200">
+                <div class="text-[10px] text-slate-700 flex-1 min-w-0">
+                  <div id="previewApplication" class="font-semibold"></div>
+                  <div id="previewQrUrlText" class="text-indigo-500 font-mono truncate"></div>
+                </div>
+                <div class="w-10 h-10 bg-slate-100 rounded flex items-center justify-center shrink-0">
+                  <i data-lucide="qr-code" class="w-5 h-5 text-slate-400"></i>
+                </div>
+              </div>
+
+              <div id="previewSnsBox" class="hidden text-[10px] text-slate-500 space-y-0.5 pt-1 border-t border-dashed border-slate-200">
+                <div id="previewSns"></div>
+                <div id="previewContact"></div>
+              </div>
+
+              <div id="previewSponsorBox" class="hidden text-[9px] text-slate-400 pt-1 border-t border-dashed border-slate-200 space-y-0.5">
+                <div id="previewOrganizer"></div>
+                <div id="previewSponsors"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Color & Typography advice -->
+      <div id="paletteContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+      <!-- Prompt Output (single, consolidated) -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+        <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="image" class="w-4 h-4 text-indigo-600"></i>
+            画像生成AI用プロンプト
+          </h3>
+          <button onclick="copyToClipboard('promptImage')" class="text-[10px] text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 bg-white border border-slate-200 hover:border-indigo-200 rounded-lg px-2.5 py-1.5"><i data-lucide="copy" class="w-3 h-3"></i>コピー</button>
+        </div>
+        <div class="p-4">
+          <pre id="promptImage" class="text-[10.5px] leading-relaxed text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-3 whitespace-pre-wrap max-h-[75vh] overflow-y-auto"></pre>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Text Paste Modal -->
+  <div id="pasteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 flex flex-col space-y-3 transform transition-all">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
+            <i data-lucide="clipboard-type" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slate-800">テキスト貼り付けによるAI自動入力</h3>
+            <p class="text-[11px] text-slate-500">メール、告知文、チャットのメモ等を貼り付けてください</p>
+          </div>
+        </div>
+        <button onclick="closePasteModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-1">
+        <textarea id="pasteTextInput" rows="8" placeholder="ここにイベントの告知文、メール文面、下書きテキストなどを貼り付けてください（Ctrl+V / Cmd+V）...&#10;&#10;例:&#10;【イベント開催のお知らせ】&#10;10月18日(日) 10:00〜16:00に笛吹市ふれあい森林公園にて「杜のパンマルシェ2026」を開催します！&#10;参加費は入場無料、先着150名様限定で..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs sm:text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closePasteModal()" class="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition">
+          キャンセル
+        </button>
+        <button onclick="processPastedText()" class="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>AI解析して自動入力</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white text-xs font-semibold py-2.5 px-4 rounded-full shadow-lg z-50 flex items-center gap-2 no-print">
+    <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-400"></i>
+    <span id="toastMessage">保存しました</span>
+  </div>
+
+  <script>
+    let qrCodeInstance = null;
+    let qrWireframeInstance = null;
+
+    // ---------------------------------------------------------------
+    // Sample preset data used by the header "サンプル事例を読み込む" selector
+    // ---------------------------------------------------------------
+    const PRESETS = {
+      marche: {
+        eventType: "地域マルシェ・フードフェス",
+        paperSize: "A4 縦型（ポートレート）",
+        designTone: "ナチュラル・オーガニック",
+        eventTitle: "杜のパンマルシェ2026",
+        eventSubtitle: "秋の収穫を祝う、森のパンとくらしの祭典",
+        catchCopy: "焼きたての香りに、誘われて。",
+        eventDate: "2026年10月18日(日) 10:00〜16:00 (開場 9:30 / 雨天決行)",
+        eventLocation: "笛吹市ふれあい森林公園 多目的広場",
+        eventMapAccess: "JR石和温泉駅より無料シャトルバス10分 / 無料駐車場200台",
+        eventTarget: "近隣のファミリー層、パン好きの方、週末のお出かけ先を探している方",
+        eventFee: "入場無料（体験ワークショップのみ材料費500円・税込）",
+        eventCapacityDeadline: "定員先着150名（申込締切: 2026年10月10日(土) 23:59まで）",
+        eventApplication: "右記QRコードまたは公式特設サイトより事前申込受付中（先着順）",
+        eventQrUrl: "https://example.com/marche-apply",
+        eventTimetable: "10:00〜 オープニング＆マルシェスタート\n11:30〜 親子パン作り体験教室（第1部）\n13:30〜 アコースティック生ライブ演奏\n15:00〜 特製パン抽選会＆フィナーレ",
+        eventSpeakers: "特別ゲスト講師: 山田 太郎 氏（ベーカリーマスター / 〇〇研究所 代表）",
+        eventHighlights: "・全国の人気ベーカリー20店舗が集結\n・限定オリジナルブレンドコーヒー販売\n・先着100名様に特製トートバッグプレゼント",
+        eventNotes: "【持ち物】エコバッグ・手拭きタオル・レジャーシート\n【注意事項】小雨決行・荒天中止（当日朝7時に公式SNSにて告知）/ 会場内は全面禁煙 / ペット同伴可（リード必須）",
+        eventSns: "Instagram: @mori_marche_sample / X: @mori_fes / #杜のマルシェ2026 #山梨パンフェス",
+        eventOrganizer: "主催: 杜のマルシェ実行委員会（※左下に主催者ロゴ配置）",
+        eventSponsors: "後援: 笛吹市 / 協賛: 〇〇製粉・△△信用金庫（※下部フッターに協賛各社ロゴ横並び配置）",
+        eventContact: "杜のマルシェ事務局 TEL: 055-000-0000 (平日10:00〜17:00) / Email: info@example.com"
+      },
+      business: {
+        eventType: "ビジネスセミナー・カンファレンス",
+        paperSize: "A4 縦型（ポートレート）",
+        designTone: "ビジネス・フォーマル",
+        eventTitle: "中小企業のためのDX実践セミナー2026",
+        eventSubtitle: "明日から使える、現場のためのデジタル変革",
+        catchCopy: "変わる勇気が、会社を変える。",
+        eventDate: "2026年11月12日(木) 13:30〜17:00 (受付開始 13:00)",
+        eventLocation: "甲府商工会議所 大ホール",
+        eventMapAccess: "JR甲府駅 北口より徒歩8分 / 提携駐車場あり（先着50台・要事前予約）",
+        eventTarget: "中小企業の経営者・DX推進担当者・情報システム部門の方",
+        eventFee: "無料（事前申込制）",
+        eventCapacityDeadline: "定員80名（申込締切: 2026年11月5日(木) 17:00まで）",
+        eventApplication: "公式申込フォームまたは下記QRコードより事前登録をお願いします",
+        eventQrUrl: "https://example.com/dx-seminar-apply",
+        eventTimetable: "13:30〜 開会挨拶\n13:40〜 基調講演「中小企業のDX最前線」\n15:00〜 事例セッション（3社登壇）\n16:20〜 パネルディスカッション\n17:00〜 名刺交換会",
+        eventSpeakers: "基調講演: 佐藤 一郎 氏（〇〇総合研究所 主席研究員） / 事例登壇: 3社の経営者",
+        eventHighlights: "・DX補助金活用の最新情報を公開\n・個別相談ブースを常設\n・参加者全員に導入事例集を進呈",
+        eventNotes: "【持ち物】名刺・筆記用具\n【注意事項】録音・録画はご遠慮ください / 服装自由",
+        eventSns: "X: @yamanashi_dx / #山梨DXセミナー2026",
+        eventOrganizer: "主催: 甲府商工会議所（※左下にロゴ配置）",
+        eventSponsors: "後援: 山梨県 / 協賛: 〇〇銀行・△△システムズ（※フッターに横並び配置）",
+        eventContact: "甲府商工会議所 事務局 TEL: 055-000-1111 (平日9:00〜17:00) / Email: dx@example.com"
+      },
+      music: {
+        eventType: "音楽ライブ・野外フェス",
+        paperSize: "A4 横型（ランドスケープ）",
+        designTone: "ポップ・カラフル",
+        eventTitle: "SORAトーンフェス2026",
+        eventSubtitle: "青空の下で聴く、アコースティックの調べ",
+        catchCopy: "音楽と風が、重なる場所へ。",
+        eventDate: "2026年9月20日(日) 11:00〜18:00 (荒天中止)",
+        eventLocation: "山梨県立芝生公園 野外ステージ",
+        eventMapAccess: "中央自動車道 甲府昭和ICより車で15分 / 臨時駐車場あり（無料）",
+        eventTarget: "音楽好きの学生・カップル・ファミリー層",
+        eventFee: "前売券 2,500円 / 当日券 3,000円（税込・小学生以下無料）",
+        eventCapacityDeadline: "前売券は2026年9月15日(火)まで販売（なくなり次第終了）",
+        eventApplication: "電子チケットサイトまたはQRコードより前売券をご購入ください",
+        eventQrUrl: "https://example.com/sora-tone-ticket",
+        eventTimetable: "11:00〜 開場・オープニングアクト\n12:30〜 出演者A ライブ\n14:00〜 出演者B ライブ\n16:00〜 出演者C ライブ（トリ）\n17:30〜 フィナーレ・全員セッション",
+        eventSpeakers: "出演: アコースティックデュオA / シンガーソングライターB / バンドC",
+        eventHighlights: "・フードトラック15台出店\n・芝生エリアでのピクニック鑑賞OK\n・限定ライブ音源のダウンロードコード配布",
+        eventNotes: "【持ち物】レジャーシート・日焼け対策\n【注意事項】荒天中止（前日18時に公式SNSで告知）/ ペット可（要リード） / アルコール販売あり（20歳未満不可）",
+        eventSns: "Instagram: @sora_tone_fes / #SORAトーンフェス2026",
+        eventOrganizer: "主催: SORAトーンフェス実行委員会",
+        eventSponsors: "協賛: 〇〇飲料・△△レコード（※下部に横並び配置）",
+        eventContact: "SORAトーンフェス事務局 TEL: 055-000-2222 / Email: info@sora-tone.example.com"
+      },
+      workshop: {
+        eventType: "親子ワークショップ・体験教室",
+        paperSize: "A4 縦型（ポートレート）",
+        designTone: "ポップ・カラフル",
+        eventTitle: "親子de はじめてのプログラミング＆工作教室",
+        eventSubtitle: "つくって、うごかして、まなぶ一日",
+        catchCopy: "「できた！」が、げんきの種になる。",
+        eventDate: "2026年8月22日(土) 10:00〜15:00 (2部制)",
+        eventLocation: "甲府市青少年センター 実習室",
+        eventMapAccess: "JR甲府駅よりバス15分「青少年センター前」下車すぐ / 駐車場20台",
+        eventTarget: "小学1〜6年生とその保護者",
+        eventFee: "1組（親子2名）3,000円（材料費込・税込）",
+        eventCapacityDeadline: "各部定員15組（申込締切: 2026年8月15日(土)まで）",
+        eventApplication: "下記QRコードまたは公式サイト申込フォームよりお申込みください",
+        eventQrUrl: "https://example.com/kids-workshop-apply",
+        eventTimetable: "【午前の部】10:00〜12:00\n【午後の部】13:00〜15:00\n※内容は各部共通：プログラミング体験60分＋工作体験60分",
+        eventSpeakers: "講師: 鈴木 花子 氏（プログラミング教育コーディネーター）",
+        eventHighlights: "・作った作品はお持ち帰りいただけます\n・保護者向け見学スペースあり\n・修了証をプレゼント",
+        eventNotes: "【持ち物】筆記用具・上履き\n【注意事項】保護者同伴必須 / 汚れてもよい服装でお越しください",
+        eventSns: "Instagram: @kofu_kids_lab / #親子プログラミング教室",
+        eventOrganizer: "主催: 甲府市青少年センター",
+        eventSponsors: "後援: 甲府市教育委員会",
+        eventContact: "青少年センター事務局 TEL: 055-000-3333 / Email: kids@example.com"
+      },
+      exhibition: {
+        eventType: "展示会・アート・写真展",
+        paperSize: "A1 縦型（ポスター）",
+        designTone: "高級感・エレガント",
+        eventTitle: "境界線 — 現代写真展",
+        eventSubtitle: "光と影のあいだに立つ、7人の作家たち",
+        catchCopy: "見るという行為を、問い直す。",
+        eventDate: "2026年12月5日(土)〜12月20日(日) 10:00〜18:00 (会期中無休)",
+        eventLocation: "山梨県立美術館 企画展示室",
+        eventMapAccess: "JR甲府駅よりバス20分「県立美術館前」下車すぐ / 専用駐車場あり",
+        eventTarget: "現代アート・写真に関心のある方全般",
+        eventFee: "一般 1,200円 / 学生 800円（税込・中学生以下無料）",
+        eventCapacityDeadline: "予約不要（会期中いつでもご来場いただけます）",
+        eventApplication: "前売券は公式オンラインストアまたはQRコードからご購入いただけます",
+        eventQrUrl: "https://example.com/kyokaisen-ticket",
+        eventTimetable: "会期中 10:00〜18:00（最終入場17:30）\n12/12(土) 14:00〜 作家によるギャラリートーク",
+        eventSpeakers: "出展作家: 7名（国内外の現代写真家）",
+        eventHighlights: "・初公開作品を含む約60点を展示\n・図録限定販売あり\n・会期中1日限りのギャラリートーク開催",
+        eventNotes: "【注意事項】フラッシュ撮影禁止 / 一部作品は撮影可（表示あり）",
+        eventSns: "Instagram: @kyokaisen_exhibition / #境界線写真展2026",
+        eventOrganizer: "主催: 山梨県立美術館",
+        eventSponsors: "協賛: 〇〇カメラ・△△印刷（※下部に横並び配置）",
+        eventContact: "山梨県立美術館 TEL: 055-000-4444 / Email: exhibition@example.com"
+      }
+    };
+
+    const TOGGLE_KEYS = ['MapAccess','Target','Fee','CapacityDeadline','Application','Timetable','Speakers','Highlights','Notes','Sns','Organizer','Sponsors','Contact'];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      setupDropzone();
+      setupGlobalPasteListener();
+      generateQrCodeLive();
+      updateAll();
+    });
+
+    // ---------------------------------------------------------------
+    // Preset loading / form reset (previously missing definitions)
+    // ---------------------------------------------------------------
+    function loadPreset(key) {
+      if (!key || !PRESETS[key]) return;
+      const p = PRESETS[key];
+
+      document.getElementById('eventType').value = p.eventType;
+      document.getElementById('paperSize').value = p.paperSize;
+      document.getElementById('designTone').value = p.designTone;
+      document.getElementById('eventTitle').value = p.eventTitle;
+      document.getElementById('eventSubtitle').value = p.eventSubtitle;
+      document.getElementById('catchCopy').value = p.catchCopy;
+      document.getElementById('eventDate').value = p.eventDate;
+      document.getElementById('eventLocation').value = p.eventLocation;
+      document.getElementById('eventMapAccess').value = p.eventMapAccess;
+      document.getElementById('eventTarget').value = p.eventTarget;
+      document.getElementById('eventFee').value = p.eventFee;
+      document.getElementById('eventCapacityDeadline').value = p.eventCapacityDeadline;
+      document.getElementById('eventApplication').value = p.eventApplication;
+      document.getElementById('eventQrUrl').value = p.eventQrUrl;
+      document.getElementById('eventTimetable').value = p.eventTimetable;
+      document.getElementById('eventSpeakers').value = p.eventSpeakers;
+      document.getElementById('eventHighlights').value = p.eventHighlights;
+      document.getElementById('eventNotes').value = p.eventNotes;
+      document.getElementById('eventSns').value = p.eventSns;
+      document.getElementById('eventOrganizer').value = p.eventOrganizer;
+      document.getElementById('eventSponsors').value = p.eventSponsors;
+      document.getElementById('eventContact').value = p.eventContact;
+
+      // Re-enable every "掲載する" toggle for the freshly loaded preset
+      TOGGLE_KEYS.forEach(k => {
+        const cb = document.getElementById(`inc${k}`);
+        if (cb) {
+          cb.checked = true;
+          toggleField(k);
+        }
+      });
+
+      const box = document.getElementById('catchphraseSuggestionBox');
+      if (box) box.classList.add('hidden');
+
+      generateQrCodeLive();
+      updateAll();
+      showToast('サンプル事例を読み込みました');
+    }
+
+    function resetForm() {
+      const form = document.getElementById('flyerForm');
+      if (form) form.reset();
+
+      TOGGLE_KEYS.forEach(k => {
+        const cb = document.getElementById(`inc${k}`);
+        if (cb) {
+          cb.checked = true;
+          toggleField(k);
+        }
+      });
+
+      const box = document.getElementById('catchphraseSuggestionBox');
+      if (box) box.classList.add('hidden');
+
+      generateQrCodeLive();
+      updateAll();
+      showToast('フォームを初期化しました');
+    }
+
+    // ---------------------------------------------------------------
+    // Live QR code generation / download (previously missing definitions)
+    // ---------------------------------------------------------------
+    function generateQrCodeLive() {
+      const urlInput = document.getElementById('eventQrUrl');
+      const container = document.getElementById('liveQrContainer');
+      if (!urlInput || !container || typeof QRCode === 'undefined') return;
+
+      const url = urlInput.value.trim() || 'https://example.com/apply';
+
+      try {
+        if (!qrCodeInstance) {
+          container.innerHTML = '';
+          qrCodeInstance = new QRCode(container, {
+            text: url,
+            width: 96,
+            height: 96,
+            colorDark: '#1e1b4b',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.M
+          });
+        } else {
+          qrCodeInstance.makeCode(url);
+        }
+      } catch (err) {
+        console.error('QRコード生成エラー:', err);
+      }
+    }
+
+    function downloadQrCode() {
+      const container = document.getElementById('liveQrContainer');
+      if (!container) return;
+      const canvas = container.querySelector('canvas');
+      const img = container.querySelector('img');
+      let dataUrl = null;
+
+      if (canvas) {
+        dataUrl = canvas.toDataURL('image/png');
+      } else if (img) {
+        dataUrl = img.src;
+      }
+
+      if (!dataUrl) {
+        showToast('QRコードがまだ生成されていません');
+        return;
+      }
+
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'qrcode.png';
+      a.click();
+      showToast('QRコード画像を保存しました');
+    }
+
+    // ---------------------------------------------------------------
+    // Image-generation prompt panel (previously missing definition)
+    // ---------------------------------------------------------------
+    function renderImagePrompt(v) {
+      let ar = "3:4（縦型）";
+      if (v.paperSize && v.paperSize.includes("横型")) ar = "4:3（横型）";
+      if (v.paperSize && v.paperSize.includes("SNS")) ar = "1:1（正方形）";
+
+      // TOP zone content
+      let topLines = [`Title: "${v.eventTitle || 'イベント'}"`];
+      if (v.eventSubtitle) topLines.push(`Subtitle: "${v.eventSubtitle}"`);
+      if (v.catchCopy) topLines.push(`Headline copy: "${v.catchCopy}"`);
+      if (v.incTarget && v.eventTarget) topLines.push(`Who it's for (small callout): "${v.eventTarget}"`);
+
+      // MIDDLE zone content (respect inclusion toggles)
+      let middleLines = [];
+      if (v.incTimetable && v.eventTimetable) middleLines.push(`Program/schedule text block:\n${v.eventTimetable}`);
+      if (v.incSpeakers && v.eventSpeakers) middleLines.push(`Speaker/performer credit line: "${v.eventSpeakers}"`);
+      if (v.incHighlights && v.eventHighlights) middleLines.push(`Highlights bullet list:\n${v.eventHighlights}`);
+      if (v.incNotes && v.eventNotes) middleLines.push(`Notes/things-to-bring block:\n${v.eventNotes}`);
+
+      // BOTTOM zone content
+      let bottomLines = [`Date/time: "${v.eventDate || '未定'}"`, `Venue: "${v.eventLocation || '未定'}"`];
+      if (v.incMapAccess && v.eventMapAccess) bottomLines.push(`Access note (small text): "${v.eventMapAccess}"`);
+      if (v.incFee && v.eventFee) bottomLines.push(`Fee badge: "${v.eventFee}"`);
+      if (v.incCapacityDeadline && v.eventCapacityDeadline) bottomLines.push(`Capacity/deadline badge: "${v.eventCapacityDeadline}"`);
+      if (v.incApplication && v.eventApplication) bottomLines.push(`Application box text: "${v.eventApplication}" (next to the QR placeholder square described below)`);
+      if (v.incSns && v.eventSns) bottomLines.push(`SNS/hashtag line: "${v.eventSns}"`);
+      if (v.incContact && v.eventContact) bottomLines.push(`Contact line: "${v.eventContact}"`);
+      if (v.incOrganizer && v.eventOrganizer) bottomLines.push(`Organizer credit: "${v.eventOrganizer}"`);
+      if (v.incSponsors && v.eventSponsors) bottomLines.push(`Supporter/sponsor credit line: "${v.eventSponsors}"`);
+
+      const text = `A visually stunning Japanese event flyer / poster design for "${v.eventTitle || 'イベント'}".
+- Aspect ratio: ${ar}
+- Event type: ${v.eventType || '未指定'}
+- Design mood: ${v.designTone || 'スタンダード・モダン'}
+- Render ALL of the following Japanese text directly on the image, exactly as written (do not translate, paraphrase, or invent different wording) — text is a required part of this design, not optional decoration.
+- Follow this exact 3-zone layout — do NOT deviate from these proportions or reorder the zones, this must match the app's wireframe preview closely:
+
+1) TOP zone (~30% of height) — title/headline area, largest and boldest text on the page:
+${topLines.map(l => '   - ' + l).join('\n')}
+
+2) MIDDLE zone (~40% of height) — supporting content area, shown as simple readable text/info blocks (not photos of real people):
+${middleLines.length ? middleLines.map(l => '   - ' + l).join('\n') : '   - (no items selected — fill with a simple decorative graphic/pattern instead, no text)'}
+
+3) BOTTOM zone (~30% of height) — info footer, arranged as compact left-to-right text/info blocks:
+${bottomLines.map(l => '   - ' + l).join('\n')}
+
+- Text rendering priority: if space is tight, keep every character legible and correctly spelled — shrink font size or shorten line spacing rather than dropping or garbling any word. The title and headline copy must always be the clearest, largest text on the page.
+- QR code area: reserve a plain empty white square with a thin border as a placeholder only — do NOT render any actual QR code pattern, scan lines, or barcode-like graphic there. A real QR code will be overlaid separately afterward.
+- Typography: bold, highly legible display type for the title, paired with a clean sans-serif for supporting text. All Japanese text must be spelled correctly and rendered accurately, exactly as given above.
+- Lighting & finish: realistic soft lighting, print-ready high-end graphic design portfolio quality, 8k resolution.
+- Do NOT include any human figures or people in the image — use objects, food, scenery, patterns, or abstract/illustrative elements instead.
+- Do NOT include a map, floor plan, or any depiction of the venue's building layout — these never match the real location and should be left out entirely. Show general atmosphere/scenery instead.
+- Avoid: cluttered layout, illegible or misspelled text, missing text, generic stock-photo look, any layout that diverges from the 3-zone structure above.`;
+
+      const el = document.getElementById('promptImage');
+      if (el) el.innerText = text;
+    }
+
+    function setupGlobalPasteListener() {
+      window.addEventListener('paste', async (e) => {
+        // If the user is currently typing in an input or textarea, don't hijack unless in dropzone
+        const target = e.target;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+          return;
+        }
+
+        const items = (e.clipboardData || window.clipboardData)?.items;
+        if (!items) return;
+
+        for (const item of items) {
+          if (item.kind === 'file') {
+            const file = item.getAsFile();
+            if (file) {
+              handleFile(file);
+              return;
+            }
+          }
+        }
+
+        const text = e.clipboardData?.getData('text');
+        if (text && text.trim().length > 10) {
+          parseAndPopulateWithAI(text, 'クリップボード貼付テキスト');
+        }
+      });
+    }
+
+    function openPasteModal() {
+      const modal = document.getElementById('pasteModal');
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        document.getElementById('pasteTextInput').focus();
+      }, 50);
+      lucide.createIcons();
+    }
+
+    function closePasteModal() {
+      document.getElementById('pasteModal').classList.add('hidden');
+    }
+
+    async function pasteFromClipboardDirect() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          if (text && text.trim().length > 0) {
+            parseAndPopulateWithAI(text, 'クリップボードテキスト');
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Clipboard readText failed, opening paste modal instead:', err);
+      }
+      openPasteModal();
+    }
+
+    function processPastedText() {
+      const text = document.getElementById('pasteTextInput').value;
+      if (!text || text.trim().length === 0) {
+        showToast('貼り付けるテキストを入力してください');
+        return;
+      }
+      closePasteModal();
+      parseAndPopulateWithAI(text, '直接貼り付けテキスト');
+    }
+
+    function setupDropzone() {
+      const dropzone = document.getElementById('dropzoneArea');
+      ['dragenter', 'dragover'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.add('border-indigo-300', 'bg-white/20');
+        }, false);
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dropzone.classList.remove('border-indigo-300', 'bg-white/20');
+        }, false);
+      });
+
+      dropzone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length) {
+          handleFile(files[0]);
+        }
+      }, false);
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (file) {
+        handleFile(file);
+      }
+    }
+
+    async function handleFile(file) {
+      const loader = document.getElementById('uploadLoader');
+      const loaderText = document.getElementById('uploadLoaderText');
+      const statusText = document.getElementById('uploadStatusText');
+      loader.classList.remove('hidden');
+      statusText.innerText = `解析中: ${file.name}`;
+
+      try {
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        const isImage = file.type.startsWith('image/');
+
+        if (isPdf) {
+          loaderText.innerText = 'PDFからテキストを抽出中...';
+          const pdfText = await extractTextFromPdf(file);
+          if (!pdfText || pdfText.trim().length === 0) {
+            throw new Error('PDFから文字情報を抽出できませんでした。スキャン画像のみのPDFの場合は画像形式(PNG/JPG)でアップロードしてください。');
+          }
+          await parseAndPopulateWithAI(pdfText, file.name);
+        } else if (isImage) {
+          loaderText.innerText = '画像・手書きメモを解析中...';
+          const base64Data = await readFileAsBase64(file);
+          const parts = [
+            { text: "添付のイベント関連資料（チラシ案・手書きメモ・企画書・写真）の内容を読み取り、イベントチラシに必要な各項目を抽出・推定してJSONフォーマットで返してください。" },
+            {
+              inlineData: {
+                mimeType: file.type || "image/png",
+                data: base64Data
+              }
+            }
+          ];
+          await callGeminiForStructure(parts, file.name);
+        } else {
+          loaderText.innerText = 'テキスト資料を解析中...';
+          const textContent = await readFileAsText(file);
+          await parseAndPopulateWithAI(textContent, file.name);
+        }
+      } catch (err) {
+        console.error('File parsing error:', err);
+        showToast(err.message || '資料の解析に失敗しました');
+        statusText.innerText = 'PDF・画像・テキストファイルを選択 / ドロップ';
+      } finally {
+        loader.classList.add('hidden');
+        document.getElementById('materialFileInput').value = '';
+        lucide.createIcons();
+      }
+    }
+
+    async function extractTextFromPdf(file) {
+      if (typeof pdfjsLib === 'undefined') {
+        throw new Error('PDF解析ライブラリをロード中です。少々お待ちください。');
+      }
+
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+      const pdf = await loadingTask.promise;
+      let fullText = '';
+
+      const maxPages = Math.min(pdf.numPages, 10); // Extract up to 10 pages
+      for (let i = 1; i <= maxPages; i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        const pageText = textContent.items.map(item => item.str).join(' ');
+        fullText += `\n--- ページ ${i} ---\n` + pageText;
+      }
+
+      return fullText;
+    }
+
+    async function parseAndPopulateWithAI(rawText, sourceName = '資料') {
+      const loader = document.getElementById('uploadLoader');
+      const loaderText = document.getElementById('uploadLoaderText');
+      loader.classList.remove('hidden');
+      loaderText.innerText = `AIが「${sourceName}」の内容を解析・各項目へ仕分け中...`;
+
+      const parts = [
+        { text: `以下はイベントの企画資料・告知テキストです。この内容からチラシ構成に必要な各項目を精密に抽出・構造化してJSONで返してください。\n\n${rawText}` }
+      ];
+
+      await callGeminiForStructure(parts, sourceName);
+      loader.classList.add('hidden');
+    }
+
+    async function callGeminiForStructure(userContentParts, sourceName) {
+      const statusText = document.getElementById('uploadStatusText');
+      const systemPrompt = `あなたはプロのイベントプロデューサー兼DTPディレクターです。与えられた資料（PDF抽出テキスト、画像、または告知文）から、イベントチラシに必要な情報を精密に抽出し、指定されたJSON構造で返してください。記載のない項目は文脈から自然に補完・推定してください。`;
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [{ parts: userContentParts }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              eventType: { type: "STRING" },
+              eventTitle: { type: "STRING" },
+              eventSubtitle: { type: "STRING" },
+              catchCopy: { type: "STRING" },
+              eventDate: { type: "STRING" },
+              eventLocation: { type: "STRING" },
+              eventMapAccess: { type: "STRING" },
+              eventTarget: { type: "STRING" },
+              eventFee: { type: "STRING" },
+              eventCapacityDeadline: { type: "STRING" },
+              eventApplication: { type: "STRING" },
+              eventQrUrl: { type: "STRING" },
+              eventTimetable: { type: "STRING" },
+              eventSpeakers: { type: "STRING" },
+              eventHighlights: { type: "STRING" },
+              eventNotes: { type: "STRING" },
+              eventSns: { type: "STRING" },
+              eventOrganizer: { type: "STRING" },
+              eventSponsors: { type: "STRING" },
+              eventContact: { type: "STRING" },
+              designTone: { type: "STRING" }
+            },
+            required: ["eventTitle", "eventDate", "eventLocation"]
+          }
+        }
+      };
+
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json();
+      const jsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+      if (jsonText) {
+        const parsed = JSON.parse(jsonText);
+        applyExtractedData(parsed);
+        showToast(`「${sourceName}」の読み取りと自動入力を完了しました！`);
+        statusText.innerText = `読取完了: ${sourceName} (再読込可能)`;
+      } else {
+        throw new Error('AIから有効な解析結果が得られませんでした');
+      }
+    }
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result;
+          const base64 = result.split(',')[1];
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsText(file);
+      });
+    }
+
+    function applyExtractedData(d) {
+      if (d.eventTitle) document.getElementById('eventTitle').value = d.eventTitle;
+      if (d.eventSubtitle) document.getElementById('eventSubtitle').value = d.eventSubtitle;
+      if (d.catchCopy) document.getElementById('catchCopy').value = d.catchCopy;
+      if (d.eventDate) document.getElementById('eventDate').value = d.eventDate;
+      if (d.eventLocation) document.getElementById('eventLocation').value = d.eventLocation;
+      if (d.eventMapAccess) document.getElementById('eventMapAccess').value = d.eventMapAccess;
+      if (d.eventTarget) document.getElementById('eventTarget').value = d.eventTarget;
+      if (d.eventFee) document.getElementById('eventFee').value = d.eventFee;
+      if (d.eventCapacityDeadline) document.getElementById('eventCapacityDeadline').value = d.eventCapacityDeadline;
+      if (d.eventApplication) document.getElementById('eventApplication').value = d.eventApplication;
+      if (d.eventQrUrl && d.eventQrUrl.startsWith('http')) document.getElementById('eventQrUrl').value = d.eventQrUrl;
+      if (d.eventTimetable) document.getElementById('eventTimetable').value = d.eventTimetable;
+      if (d.eventSpeakers) document.getElementById('eventSpeakers').value = d.eventSpeakers;
+      if (d.eventHighlights) document.getElementById('eventHighlights').value = d.eventHighlights;
+      if (d.eventNotes) document.getElementById('eventNotes').value = d.eventNotes;
+      if (d.eventSns) document.getElementById('eventSns').value = d.eventSns;
+      if (d.eventOrganizer) document.getElementById('eventOrganizer').value = d.eventOrganizer;
+      if (d.eventSponsors) document.getElementById('eventSponsors').value = d.eventSponsors;
+      if (d.eventContact) document.getElementById('eventContact').value = d.eventContact;
+      if (d.eventType) document.getElementById('eventType').value = d.eventType;
+      if (d.designTone) document.getElementById('designTone').value = d.designTone;
+
+      generateQrCodeLive();
+      updateAll();
+    }
+
+    function toggleField(key) {
+      const checkbox = document.getElementById(`inc${key}`);
+      const input = document.getElementById(`event${key}`);
+      const isChecked = checkbox ? checkbox.checked : true;
+
+      if (input) {
+        input.disabled = !isChecked;
+        if (!isChecked) {
+          input.classList.add('opacity-40', 'bg-slate-200', 'cursor-not-allowed');
+        } else {
+          input.classList.remove('opacity-40', 'bg-slate-200', 'cursor-not-allowed');
+        }
+      }
+
+      if (key === 'Application') {
+        const sec = document.getElementById('sectionApplication');
+        if (sec) {
+          if (!isChecked) {
+            sec.classList.add('opacity-40');
+            document.getElementById('eventQrUrl').disabled = true;
+          } else {
+            sec.classList.remove('opacity-40');
+            document.getElementById('eventQrUrl').disabled = false;
+          }
+        }
+      }
+    }
+
+    function getFormValues() {
+      const getVal = (id, incKey) => {
+        if (incKey) {
+          const incEl = document.getElementById(incKey);
+          if (incEl && !incEl.checked) return { text: '', included: false };
+        }
+        const el = document.getElementById(id);
+        return { text: el ? el.value.trim() : '', included: true };
+      };
+
+      const target = getVal('eventTarget', 'incTarget');
+      const mapAccess = getVal('eventMapAccess', 'incMapAccess');
+      const fee = getVal('eventFee', 'incFee');
+      const capacityDeadline = getVal('eventCapacityDeadline', 'incCapacityDeadline');
+      const application = getVal('eventApplication', 'incApplication');
+      const qrUrl = getVal('eventQrUrl', 'incApplication');
+      const timetable = getVal('eventTimetable', 'incTimetable');
+      const speakers = getVal('eventSpeakers', 'incSpeakers');
+      const highlights = getVal('eventHighlights', 'incHighlights');
+      const notes = getVal('eventNotes', 'incNotes');
+      const sns = getVal('eventSns', 'incSns');
+      const organizer = getVal('eventOrganizer', 'incOrganizer');
+      const sponsors = getVal('eventSponsors', 'incSponsors');
+      const contact = getVal('eventContact', 'incContact');
+
+      return {
+        eventType: document.getElementById('eventType').value,
+        paperSize: document.getElementById('paperSize').value,
+        designTone: document.getElementById('designTone').value,
+        eventTitle: document.getElementById('eventTitle').value.trim(),
+        eventSubtitle: document.getElementById('eventSubtitle').value.trim(),
+        catchCopy: document.getElementById('catchCopy').value.trim(),
+        eventDate: document.getElementById('eventDate').value.trim(),
+        eventLocation: document.getElementById('eventLocation').value.trim(),
+
+        eventTarget: target.text,
+        incTarget: target.included,
+        eventMapAccess: mapAccess.text,
+        incMapAccess: mapAccess.included,
+        eventFee: fee.text,
+        incFee: fee.included,
+        eventCapacityDeadline: capacityDeadline.text,
+        incCapacityDeadline: capacityDeadline.included,
+        eventApplication: application.text,
+        incApplication: application.included,
+        eventQrUrl: qrUrl.text,
+        eventTimetable: timetable.text,
+        incTimetable: timetable.included,
+        eventSpeakers: speakers.text,
+        incSpeakers: speakers.included,
+        eventHighlights: highlights.text,
+        incHighlights: highlights.included,
+        eventNotes: notes.text,
+        incNotes: notes.included,
+        eventSns: sns.text,
+        incSns: sns.included,
+        eventOrganizer: organizer.text,
+        incOrganizer: organizer.included,
+        eventSponsors: sponsors.text,
+        incSponsors: sponsors.included,
+        eventContact: contact.text,
+        incContact: contact.included,
+      };
+    }
+
+    function calculate12Completeness(v) {
+      let score = 0;
+      let totalActive = 0;
+      
+      const checkItem = (id, valid, isIncluded = true) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const text = el.innerText.replace(/^[✔●○\s]+/, '').replace(/（除外）$/, '').trim();
+
+        if (!isIncluded) {
+          el.className = 'flex items-center gap-1 text-slate-300 line-through truncate';
+          el.innerHTML = '<i data-lucide="minus-circle" class="w-3 h-3 text-slate-300 shrink-0"></i> ' + text + '（除外）';
+          return;
+        }
+
+        totalActive++;
+        if (valid) {
+          score++;
+          el.className = 'flex items-center gap-1 text-emerald-600 font-semibold truncate';
+          el.innerHTML = '<i data-lucide="check-circle-2" class="w-3 h-3 text-emerald-500 shrink-0"></i> ' + text;
+        } else {
+          el.className = 'flex items-center gap-1 text-slate-400 truncate';
+          el.innerHTML = '<i data-lucide="circle" class="w-3 h-3 text-slate-300 shrink-0"></i> ' + text;
+        }
+      };
+
+      checkItem('check-title', !!v.eventTitle && !!v.catchCopy, true);
+      checkItem('check-datetime', !!v.eventDate && !!v.eventLocation, true);
+      checkItem('check-map', !!v.eventMapAccess, v.incMapAccess);
+      checkItem('check-fee', !!v.eventFee, v.incFee);
+      checkItem('check-deadline', !!v.eventCapacityDeadline, v.incCapacityDeadline);
+      checkItem('check-application', !!v.eventApplication, v.incApplication);
+      checkItem('check-qrcode', !!v.eventQrUrl && v.eventQrUrl.startsWith('http'), v.incApplication);
+      checkItem('check-program', !!v.eventTimetable, v.incTimetable);
+      checkItem('check-speaker', !!v.eventSpeakers, v.incSpeakers);
+      checkItem('check-notes', !!v.eventNotes, v.incNotes);
+      checkItem('check-sns', !!v.eventSns && !!v.eventContact, v.incSns || v.incContact);
+      checkItem('check-sponsor', !!v.eventOrganizer && (!v.incSponsors || !!v.eventSponsors), v.incOrganizer || v.incSponsors);
+
+      const percent = totalActive > 0 ? Math.round((score / totalActive) * 100) : 0;
+      const bar = document.getElementById('completenessBar');
+      const badge = document.getElementById('completenessBadge');
+      
+      bar.style.width = `${percent}%`;
+      badge.innerText = `${score}/${totalActive} 項目 (${percent}%)`;
+
+      if (percent >= 90) {
+        badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+      } else if (percent >= 50) {
+        badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700';
+      } else {
+        badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
+      }
+    }
+
+    function updateAll() {
+      const vals = getFormValues();
+
+      // Update 12 Elements Completeness
+      calculate12Completeness(vals);
+
+      // Update Wireframe Preview (Respecting Include/Exclude Toggles)
+      document.getElementById('previewTitle').innerText = vals.eventTitle || '（イベント名未入力）';
+      document.getElementById('previewSubtitle').innerText = vals.eventSubtitle || '（サブタイトル未入力）';
+      document.getElementById('previewCatchCopy').innerHTML = `<i data-lucide="megaphone" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i><span>${vals.catchCopy || 'メインキャッチコピーを入力してください'}</span>`;
+
+      // Target
+      const targetBox = document.getElementById('previewTargetBox');
+      if (vals.incTarget && vals.eventTarget) {
+        targetBox.classList.remove('hidden');
+        document.getElementById('previewTarget').innerText = `対象: ${vals.eventTarget}`;
+      } else {
+        targetBox.classList.add('hidden');
+      }
+
+      // Middle Zone Boxes
+      const speakersBox = document.getElementById('previewSpeakersBox');
+      if (vals.incSpeakers) {
+        speakersBox.classList.remove('hidden');
+        document.getElementById('previewSpeakers').innerText = vals.eventSpeakers || '講師・出演者情報未入力';
+      } else {
+        speakersBox.classList.add('hidden');
+      }
+
+      const highlightsBox = document.getElementById('previewHighlightsBox');
+      if (vals.incHighlights) {
+        highlightsBox.classList.remove('hidden');
+        document.getElementById('previewHighlights').innerText = vals.eventHighlights || '・目玉企画1\n・目玉企画2';
+      } else {
+        highlightsBox.classList.add('hidden');
+      }
+
+      const timetableBox = document.getElementById('previewTimetableBox');
+      if (vals.incTimetable) {
+        timetableBox.classList.remove('hidden');
+        document.getElementById('previewTimetable').innerText = vals.eventTimetable || '10:00〜 開場\n11:00〜 プログラム開始';
+      } else {
+        timetableBox.classList.add('hidden');
+      }
+
+      const notesBox = document.getElementById('previewNotesBox');
+      if (vals.incNotes) {
+        notesBox.classList.remove('hidden');
+        document.getElementById('previewNotes').innerText = vals.eventNotes || '【持ち物】筆記用具\n【注意事項】雨天決行';
+      } else {
+        notesBox.classList.add('hidden');
+      }
+
+      // Middle zone visibility
+      const middleZone = document.getElementById('previewMiddleZone');
+      if (!vals.incSpeakers && !vals.incHighlights && !vals.incTimetable && !vals.incNotes) {
+        middleZone.classList.add('hidden');
+      } else {
+        middleZone.classList.remove('hidden');
+      }
+
+      // Bottom Zone
+      document.getElementById('previewDate').innerText = vals.eventDate || '未定';
+      document.getElementById('previewLocation').innerText = vals.eventLocation || '未定';
+
+      const feeBox = document.getElementById('previewFeeBox');
+      if (vals.incFee) {
+        feeBox.classList.remove('hidden');
+        document.getElementById('previewFee').innerText = vals.eventFee || '無料';
+      } else {
+        feeBox.classList.add('hidden');
+      }
+
+      const mapAccessBox = document.getElementById('previewMapAccessBox');
+      if (vals.incMapAccess) {
+        mapAccessBox.classList.remove('hidden');
+        document.getElementById('previewMapAccess').innerText = vals.eventMapAccess || 'アクセス案内未入力';
+      } else {
+        mapAccessBox.classList.add('hidden');
+      }
+
+      const capDeadBox = document.getElementById('previewCapacityDeadlineBox');
+      if (vals.incCapacityDeadline) {
+        capDeadBox.classList.remove('hidden');
+        document.getElementById('previewCapacityDeadline').innerText = vals.eventCapacityDeadline || '定員・締切日未入力';
+      } else {
+        capDeadBox.classList.add('hidden');
+      }
+
+      const appBox = document.getElementById('previewApplicationBox');
+      if (vals.incApplication) {
+        appBox.classList.remove('hidden');
+        document.getElementById('previewApplication').innerText = vals.eventApplication || '事前予約受付中';
+        document.getElementById('previewQrUrlText').innerText = vals.eventQrUrl || 'https://example.com';
+      } else {
+        appBox.classList.add('hidden');
+      }
+
+      const snsBox = document.getElementById('previewSnsBox');
+      if (vals.incSns || vals.incContact) {
+        snsBox.classList.remove('hidden');
+        document.getElementById('previewSns').innerText = vals.incSns ? (vals.eventSns || '公式SNS / #ハッシュタグ') : '';
+        document.getElementById('previewContact').innerText = vals.incContact ? `問合せ: ${vals.eventContact || '連絡先'}` : '';
+      } else {
+        snsBox.classList.add('hidden');
+      }
+
+      const sponsorBox = document.getElementById('previewSponsorBox');
+      if (vals.incOrganizer || vals.incSponsors) {
+        sponsorBox.classList.remove('hidden');
+        document.getElementById('previewOrganizer').innerText = vals.incOrganizer ? (vals.eventOrganizer || '主催: 実行委員会') : '';
+        document.getElementById('previewSponsors').innerText = vals.incSponsors ? (vals.eventSponsors || '後援・協賛各社ロゴ') : '';
+      } else {
+        sponsorBox.classList.add('hidden');
+      }
+
+      // Update Prompt
+      renderImagePrompt(vals);
+
+      // Update Color & Typography Suggestion
+      renderColorAndTypeAdvice(vals.designTone, vals.eventType);
+
+      lucide.createIcons();
+    }
+
+    function renderColorAndTypeAdvice(tone, type) {
+      const container = document.getElementById('paletteContainer');
+      let colors = [];
+      let fonts = {
+        title: "極太角ゴシック（Noto Sans JP / 源ノ角ゴシック Bold）",
+        body: "視認性の高い角ゴシック（Regular）",
+        impression: "力強く現代的、あらゆる年代に読みやすい"
+      };
+
+      if (tone.includes("ナチュラル")) {
+        colors = [
+          { name: "メイン: フォレストグリーン", hex: "#2d6a4f", sample: "bg-[#2d6a4f]" },
+          { name: "ベース: エクリュ・生成り", hex: "#fefae0", sample: "bg-[#fefae0] text-slate-800" },
+          { name: "アクセント: テラコッタ", hex: "#bc6c25", sample: "bg-[#bc6c25]" }
+        ];
+        fonts = {
+          title: "丸ゴシック（筑紫丸ゴ / Zen Maru Gothic）または手書き風",
+          body: "温かみのある丸ゴシック / 明朝体",
+          impression: "優しさ、安心感、オーガニック、手作り感"
+        };
+      } else if (tone.includes("ビジネス")) {
+        colors = [
+          { name: "メイン: ディープネイビー", hex: "#1e3a8a", sample: "bg-[#1e3a8a]" },
+          { name: "ベース: ピュアホワイト/ライトグレー", hex: "#f8fafc", sample: "bg-[#f8fafc] text-slate-800" },
+          { name: "アクセント: エレクトリックシアン", hex: "#0284c7", sample: "bg-[#0284c7]" }
+        ];
+        fonts = {
+          title: "モダンサンセリフ / 幾何学ゴシック（Zen Kaku Gothic / Inter）",
+          body: "標準ゴシック体（可読性最優先）",
+          impression: "先進性、知性、信頼感、整然とした論理感"
+        };
+      } else if (tone.includes("ポップ")) {
+        colors = [
+          { name: "メイン: サンシャインイエロー", hex: "#f59e0b", sample: "bg-[#f59e0b]" },
+          { name: "ベース: パステルライトシアン", hex: "#e0f2fe", sample: "bg-[#e0f2fe] text-slate-800" },
+          { name: "アクセント: コーラルピンク", hex: "#f43f5e", sample: "bg-[#f43f5e]" }
+        ];
+        fonts = {
+          title: "極太丸ゴシック / ポップ体",
+          body: "角丸ゴシック",
+          impression: "元気、楽しさ、子供向け、ワクワク感"
+        };
+      } else if (tone.includes("高級感")) {
+        colors = [
+          { name: "メイン: リッチブラック", hex: "#0f172a", sample: "bg-[#0f172a]" },
+          { name: "ベース: チャコールグレー", hex: "#1e293b", sample: "bg-[#1e293b]" },
+          { name: "アクセント: シャンパンゴールド", hex: "#d4af37", sample: "bg-[#d4af37] text-slate-900" }
+        ];
+        fonts = {
+          title: "美麗明朝体（リュウミン / 游明朝体 Pr6N Bold）",
+          body: "細身のクラシック明朝体（字間広め）",
+          impression: "ラグジュアリー、伝統、洗練された静寂"
+        };
+      } else {
+        colors = [
+          { name: "メイン: ロイヤルインディゴ", hex: "#4f46e5", sample: "bg-[#4f46e5]" },
+          { name: "ベース: スノーホワイト", hex: "#ffffff", sample: "bg-white text-slate-800 border" },
+          { name: "アクセント: エメラルドグリーン", hex: "#10b981", sample: "bg-[#10b981]" }
+        ];
+      }
+
+      let colorHtml = colors.map(c => `
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg shadow-xs ${c.sample} border border-slate-200"></div>
+          <div>
+            <div class="font-bold text-[11px] text-slate-800">${c.name}</div>
+            <div class="text-[10px] text-slate-400 font-mono">${c.hex}</div>
+          </div>
+        </div>
+      `).join('');
+
+      container.innerHTML = `
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2">
+          <div class="font-bold text-slate-700 flex items-center gap-1.5 text-xs">
+            <i data-lucide="palette" class="w-3.5 h-3.5 text-indigo-500"></i> 推奨カラー3色
+          </div>
+          <div class="space-y-2 mt-1">
+            ${colorHtml}
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-2">
+          <div class="font-bold text-slate-700 flex items-center gap-1.5 text-xs">
+            <i data-lucide="type" class="w-3.5 h-3.5 text-indigo-500"></i> 推奨フォント設計
+          </div>
+          <div class="space-y-1.5 text-[11px] text-slate-600">
+            <div><strong class="text-slate-800">見出し:</strong> ${fonts.title}</div>
+            <div><strong class="text-slate-800">本文:</strong> ${fonts.body}</div>
+            <div class="text-[10px] text-indigo-600 bg-indigo-50 p-1.5 rounded mt-1">💡 印象効果: ${fonts.impression}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function generateCatchphraseSuggestions() {
+      const v = getFormValues();
+      if (!v.eventTitle) {
+        showToast('まずはイベント名を入力してください');
+        document.getElementById('eventTitle').focus();
+        return;
+      }
+
+      const box = document.getElementById('catchphraseSuggestionBox');
+      const pillsContainer = document.getElementById('catchphrasePills');
+      const btn = document.getElementById('btnAiCatchphrase');
+      const originalBtnText = btn.innerHTML;
+
+      box.classList.remove('hidden');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>分析中...</span>`;
+      pillsContainer.innerHTML = `
+        <div class="p-4 bg-white/80 border border-indigo-100 rounded-xl text-center text-xs text-indigo-600 font-semibold animate-pulse flex items-center justify-center gap-2">
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-indigo-600"></i>
+          <span>イベント名とサブタイトルから最適なキャッチコピーを考案中...</span>
+        </div>
+      `;
+      lucide.createIcons();
+
+      const systemPrompt = `あなたは一流の広告代理店トップコピーライターです。ユーザーから提供されたイベント情報（イベント名、サブタイトル、種別、雰囲気、ターゲット等）を分析し、チラシのメインビジュアル上や上部に大きく配置すべき効果的なキャッチコピー案を5つの切り口（カテゴリ）で提案してください。
+出力は指定のJSONフォーマットのみを返してください。`;
+
+      const userPrompt = `【イベント概要】
+- イベント名: ${v.eventTitle}
+- サブタイトル・テーマ: ${v.eventSubtitle || 'なし'}
+- イベント種別: ${v.eventType}
+- ターゲット層: ${v.eventTarget || '一般参加者'}
+- デザインの雰囲気: ${v.designTone}
+- 主な見どころ: ${v.eventHighlights || 'なし'}
+
+上記を踏まえ、ターゲットが思わず行きたくなるキャッチコピーを以下の5カテゴリで各1案作成してください：
+1. ストーリー・情緒型
+2. ベネフィット・体験直球型
+3. 問いかけ・共感型
+4. 限定感・数字アピール型
+5. 短尺・インパクト型`;
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      try {
+        const payload = {
+          contents: [{ parts: [{ text: userPrompt }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  category: { type: "STRING" },
+                  copy: { type: "STRING" },
+                  highlight: { type: "STRING" }
+                },
+                required: ["category", "copy", "highlight"]
+              }
+            }
+          }
+        };
+
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        
+        if (jsonText) {
+          const suggestions = JSON.parse(jsonText);
+          pillsContainer.innerHTML = '';
+          
+          suggestions.forEach((item) => {
+            const card = document.createElement('div');
+            card.className = 'group p-2.5 bg-white hover:bg-indigo-50/80 border border-slate-200 hover:border-indigo-300 rounded-xl cursor-pointer transition shadow-2xs flex flex-col justify-between gap-1';
+            
+            let badgeClass = 'bg-slate-100 text-slate-700';
+            if (item.category.includes('ストーリー') || item.category.includes('情緒')) badgeClass = 'bg-amber-100 text-amber-800';
+            if (item.category.includes('ベネフィット') || item.category.includes('直球')) badgeClass = 'bg-emerald-100 text-emerald-800';
+            if (item.category.includes('問いかけ') || item.category.includes('共感')) badgeClass = 'bg-sky-100 text-sky-800';
+            if (item.category.includes('限定') || item.category.includes('数字')) badgeClass = 'bg-rose-100 text-rose-800';
+            if (item.category.includes('短尺') || item.category.includes('インパクト')) badgeClass = 'bg-purple-100 text-purple-800';
+
+            card.innerHTML = `
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${item.category}</span>
+                <span class="text-[10px] text-indigo-600 font-semibold opacity-0 group-hover:opacity-100 transition flex items-center gap-0.5">
+                  <i data-lucide="check" class="w-3 h-3"></i> 反映する
+                </span>
+              </div>
+              <div class="text-xs font-bold text-slate-800 group-hover:text-indigo-900 leading-snug mt-0.5">
+                「${item.copy}」
+              </div>
+              <div class="text-[10px] text-slate-400 group-hover:text-slate-500 flex items-center gap-1">
+                <i data-lucide="sparkle" class="w-2.5 h-2.5 text-amber-500"></i> ${item.highlight}
+              </div>
+            `;
+
+            card.onclick = () => {
+              document.getElementById('catchCopy').value = item.copy;
+              updateAll();
+              showToast(`「${item.copy}」をキャッチコピーに設定しました`);
+            };
+
+            pillsContainer.appendChild(card);
+          });
+
+          showToast('5つの切り口からキャッチコピーを生成しました！');
+        } else {
+          throw new Error('No candidate content');
+        }
+      } catch (err) {
+        console.error(err);
+        pillsContainer.innerHTML = `
+          <div onclick="document.getElementById('catchCopy').value='心躍る、特別な1日がここからはじまる。'; updateAll(); showToast('設定しました');" class="p-2.5 bg-white border border-slate-200 hover:border-indigo-300 rounded-xl cursor-pointer">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">ストーリー型</span>
+            <div class="text-xs font-bold text-slate-800 mt-1">「心躍る、特別な1日がここからはじまる。」</div>
+          </div>
+          <div onclick="document.getElementById('catchCopy').value='見て、触れて、味わう。五感で楽しむ体験へ。'; updateAll(); showToast('設定しました');" class="p-2.5 bg-white border border-slate-200 hover:border-indigo-300 rounded-xl cursor-pointer">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">体験直球型</span>
+            <div class="text-xs font-bold text-slate-800 mt-1">「見て、触れて、味わう。五感で楽しむ体験へ。」</div>
+          </div>
+        `;
+        showToast('キャッチコピー候補を表示しました');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalBtnText;
+        lucide.createIcons();
+      }
+    }
+
+    async function requestAiRefinement() {
+      const v = getFormValues();
+      const btn = document.getElementById('btnAiRefine');
+      const originalText = btn.innerHTML;
+
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>AIが12要素を分析・最適化中...</span>`;
+      lucide.createIcons();
+
+      const systemPrompt = "あなたはイベント企画およびチラシ構成のプロフェッショナルです。入力されたイベント情報（12要素）を深く分析し、より魅力的なサブタイトル、キャッチコピー、見どころの箇条書きにリライトしてJSONで返してください。";
+      const userPrompt = JSON.stringify(v);
+
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      try {
+        const payload = {
+          contents: [{ parts: [{ text: userPrompt }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                "refinedSubtitle": { "type": "STRING" },
+                "refinedCatchCopy": { "type": "STRING" },
+                "refinedHighlights": { "type": "STRING" }
+              },
+              required: ["refinedSubtitle", "refinedCatchCopy", "refinedHighlights"]
+            }
+          }
+        };
+
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        const jsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (jsonText) {
+          const parsed = JSON.parse(jsonText);
+          if (parsed.refinedSubtitle) document.getElementById('eventSubtitle').value = parsed.refinedSubtitle;
+          if (parsed.refinedCatchCopy) document.getElementById('catchCopy').value = parsed.refinedCatchCopy;
+          if (parsed.refinedHighlights) document.getElementById('eventHighlights').value = parsed.refinedHighlights;
+          updateAll();
+          showToast('AIによるブラッシュアップが完了しました！');
+        }
+      } catch (e) {
+        console.error(e);
+        showToast('通信エラーが発生しました');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        lucide.createIcons();
+      }
+    }
+
+    function copyToClipboard(elementId) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const text = el.innerText || el.textContent;
+      
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('クリップボードにコピーしました！');
+      } catch (err) {
+        console.error('コピー失敗', err);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').innerText = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    }
+
+  </script>
+</body>
+</html>

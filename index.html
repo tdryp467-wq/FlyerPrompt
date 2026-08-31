@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlyerPrompt Studio ― イベントチラシの土台をつくるツール</title>
+<meta name="description" content="日時・会場・参加費・QRコードなど、イベントチラシに欠かせない12項目を整理し、コピーとデザインのAI依頼文をその場で生成するブラウザツール。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#0A1420;
+    --paper-deep:#101E33;
+    --line:#24405E;
+    --ink:#ECF3FB;
+    --ink-soft:#90A8C7;
+    --ink-faint:#5D7699;
+    --shu:#2F8FFF;
+    --shu-dark:#175FC4;
+    --cyan:#35D8EA;
+    --gold:#FFB100;
+    --radius:2px;
+  }
+
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+
+  body{
+    margin:0;
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        transparent, transparent 27px,
+        rgba(255,255,255,0.035) 27px, rgba(255,255,255,0.035) 28px
+      ),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Noto Sans JP', sans-serif;
+    line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  ::selection{ background:var(--shu); color:#ffffff; }
+
+  a{ color:inherit; }
+
+  :focus-visible{
+    outline:2.5px solid var(--shu);
+    outline-offset:3px;
+  }
+
+  h1,h2,h3{
+    font-family:'Shippori Mincho', serif;
+    margin:0;
+    color:var(--ink);
+    letter-spacing:.01em;
+  }
+
+  .wrap{
+    max-width:1080px;
+    margin:0 auto;
+    padding:0 28px;
+  }
+
+  /* ---------- crop marks ---------- */
+  .crop{ position:absolute; width:18px; height:18px; pointer-events:none; }
+  .crop::before,.crop::after{ content:""; position:absolute; background:var(--ink); }
+  .crop::before{ width:100%; height:1.5px; top:50%; }
+  .crop::after{ height:100%; width:1.5px; left:50%; }
+  .crop.tl{ top:-9px; left:-9px; }
+  .crop.tr{ top:-9px; right:-9px; }
+  .crop.bl{ bottom:-9px; left:-9px; }
+  .crop.br{ bottom:-9px; right:-9px; }
+
+  /* ---------- color bar divider (press check bar) ---------- */
+  .colorbar{
+    display:flex;
+    height:6px;
+  }
+  .colorbar span{ flex:1; }
+  .colorbar span:nth-child(1){ background:var(--shu); }
+  .colorbar span:nth-child(2){ background:var(--gold); }
+  .colorbar span:nth-child(3){ background:var(--cyan); }
+  .colorbar span:nth-child(4){ background:var(--ink); }
+
+  /* ---------- header ---------- */
+  header{
+    padding:22px 0;
+    border-bottom:1px solid var(--line);
+  }
+  header .wrap{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .brand{
+    font-family:'Shippori Mincho', serif;
+    font-weight:700;
+    font-size:19px;
+    letter-spacing:.02em;
+  }
+  .brand span{ color:var(--shu); }
+
+  .nav-cta{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--ink);
+    text-decoration:none;
+    border-bottom:1.5px solid var(--shu);
+    padding-bottom:2px;
+    white-space:nowrap;
+  }
+  .nav-cta:hover{ color:var(--shu); }
+
+  /* ---------- hero ---------- */
+  .hero{
+    padding:64px 0 56px;
+  }
+  .hero .wrap{
+    display:grid;
+    grid-template-columns:1.15fr 1fr;
+    gap:56px;
+    align-items:center;
+  }
+  .hero-label{
+    font-size:13px;
+    color:var(--ink-soft);
+    margin-bottom:14px;
+  }
+  .hero h1{
+    font-size:clamp(30px, 4vw, 44px);
+    line-height:1.42;
+    font-weight:700;
+  }
+  .hero h1 em{
+    font-style:normal;
+    color:var(--shu);
+  }
+  .hero p.lede{
+    margin:22px 0 0;
+    font-size:15.5px;
+    color:var(--ink-soft);
+    max-width:46ch;
+  }
+
+  .cta-row{
+    margin-top:32px;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+
+  .cta-primary{
+    position:relative;
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    background:var(--shu);
+    color:#ffffff;
+    text-decoration:none;
+    font-weight:700;
+    font-size:15px;
+    padding:14px 22px;
+    border:1.5px dashed rgba(255,255,255,0.55);
+    outline:1.5px solid var(--shu-dark);
+    outline-offset:-5px;
+    border-radius:var(--radius);
+    transition:background .15s ease;
+  }
+  .cta-primary:hover{ background:var(--shu-dark); }
+  .cta-primary .qrbox{
+    width:16px; height:16px;
+    border:1.5px solid rgba(255,255,255,0.85);
+    flex-shrink:0;
+  }
+
+  .cta-note{
+    font-size:12.5px;
+    color:var(--ink-faint);
+  }
+
+  .feat-list{
+    margin:30px 0 0;
+    padding:0;
+    list-style:none;
+    display:flex;
+    flex-direction:column;
+    gap:9px;
+  }
+  .feat-list li{
+    font-size:13.5px;
+    color:var(--ink-soft);
+    padding-left:16px;
+    position:relative;
+  }
+  .feat-list li::before{
+    content:"・";
+    position:absolute;
+    left:0;
+    color:var(--shu);
+  }
+
+  /* ---------- mini flyer mockup (hero visual) ---------- */
+  .mock-stage{ position:relative; }
+  .mock{
+    position:relative;
+    background:var(--paper-deep);
+    border:1px solid var(--line);
+    box-shadow:0 0 40px rgba(47,143,255,0.18), 8px 8px 0 rgba(0,0,0,0.4);
+    max-width:340px;
+    margin-left:auto;
+  }
+  .mock-zone{ padding:20px 20px; }
+  .mock-top{
+    border-bottom:1px dashed var(--line);
+    text-align:center;
+  }
+  .mock-top .mtitle{
+    font-family:'Shippori Mincho', serif;
+    font-weight:700;
+    font-size:20px;
+  }
+  .mock-top .msub{
+    margin-top:6px;
+    font-size:11.5px;
+    color:var(--ink-soft);
+  }
+  .mock-top .mcopy{
+    display:inline-block;
+    margin-top:12px;
+    font-size:11px;
+    font-weight:700;
+    color:var(--shu);
+    background:rgba(47,143,255,0.14);
+    border:1px solid var(--shu);
+    padding:4px 10px;
+    border-radius:999px;
+  }
+  .mock-mid{
+    border-bottom:1px dashed var(--line);
+    background:repeating-linear-gradient(135deg, rgba(53,216,234,0.09), rgba(53,216,234,0.09) 8px, transparent 8px, transparent 16px);
+  }
+  .mock-mid ul{
+    margin:0; padding:0; list-style:none;
+    font-size:11.5px;
+    color:var(--ink-soft);
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .mock-mid li::before{ content:"・"; color:var(--cyan); margin-right:2px; }
+  .mock-bottom{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .mock-bottom .binfo{ font-size:11px; color:var(--ink-soft); line-height:1.65; }
+  .mock-bottom .binfo b{ color:var(--ink); font-weight:700; }
+  .mock-bottom .bqr{
+    width:44px; height:44px;
+    border:1.5px solid var(--ink-faint);
+    flex-shrink:0;
+  }
+
+  /* ---------- section shell ---------- */
+  section{ padding:58px 0; }
+  .section-head{
+    max-width:56ch;
+    margin-bottom:34px;
+  }
+  .section-head h2{
+    font-size:26px;
+    font-weight:700;
+    line-height:1.5;
+  }
+  .section-head p{
+    margin:14px 0 0;
+    font-size:14.5px;
+    color:var(--ink-soft);
+  }
+
+  /* ---------- why / editorial ---------- */
+  .why .wrap{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:48px;
+  }
+  .why p{
+    font-size:15px;
+    color:var(--ink-soft);
+    margin:0 0 16px;
+  }
+  .pullquote{
+    font-family:'Shippori Mincho', serif;
+    font-size:22px;
+    font-weight:600;
+    line-height:1.7;
+    color:var(--ink);
+    border-left:3px solid var(--shu);
+    padding-left:22px;
+  }
+
+  /* ---------- 12 elements grid ---------- */
+  .grid12{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+  }
+  .grid12 .item{
+    background:var(--paper-deep);
+    padding:18px 16px;
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+  }
+  .grid12 .num{
+    font-family:'Shippori Mincho', serif;
+    font-weight:700;
+    font-size:13px;
+    color:var(--shu);
+    flex-shrink:0;
+  }
+  .grid12 .label{ font-size:13px; color:var(--ink); }
+
+  /* ---------- how it works ---------- */
+  .steps{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:32px;
+  }
+  .step .snum{
+    font-family:'Shippori Mincho', serif;
+    font-size:34px;
+    font-weight:700;
+    color:var(--shu);
+    line-height:1;
+  }
+  .step h3{
+    margin-top:14px;
+    font-size:17px;
+    font-weight:700;
+  }
+  .step p{
+    margin:10px 0 0;
+    font-size:13.5px;
+    color:var(--ink-soft);
+  }
+
+  /* ---------- feature cards ---------- */
+  .features{
+    display:grid;
+    grid-template-columns:repeat(2, 1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+  }
+  .fcard{
+    background:var(--paper-deep);
+    padding:26px 24px;
+  }
+  .fcard h3{
+    font-size:15.5px;
+    font-weight:700;
+  }
+  .fcard p{
+    margin:10px 0 0;
+    font-size:13.5px;
+    color:var(--ink-soft);
+  }
+
+  /* ---------- final cta ---------- */
+  .final{
+    text-align:center;
+    padding:70px 0 60px;
+  }
+  .final h2{
+    font-size:28px;
+    font-weight:700;
+    max-width:24ch;
+    margin:0 auto;
+    line-height:1.55;
+  }
+  .final .cta-row{ justify-content:center; margin-top:28px; }
+
+  footer{
+    border-top:1px solid var(--line);
+    padding:26px 0;
+  }
+  footer .wrap{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:12px;
+    color:var(--ink-faint);
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  footer a{ text-decoration:none; border-bottom:1px solid var(--line); }
+  footer a:hover{ border-color:var(--shu); color:var(--shu); }
+
+  /* ---------- one orchestrated load-in ---------- */
+  @media (prefers-reduced-motion: no-preference){
+    .hero h1, .hero p.lede, .cta-row, .mock{
+      animation:rise .7s cubic-bezier(.2,.7,.2,1) both;
+    }
+    .hero h1{ animation-delay:.02s; }
+    .hero p.lede{ animation-delay:.12s; }
+    .cta-row{ animation-delay:.22s; }
+    .mock{ animation-delay:.16s; }
+    @keyframes rise{
+      from{ opacity:0; transform:translateY(14px); }
+      to{ opacity:1; transform:translateY(0); }
+    }
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width:860px){
+    .hero .wrap{ grid-template-columns:1fr; gap:40px; }
+    .mock{ margin:0 auto; }
+    .why .wrap{ grid-template-columns:1fr; }
+    .grid12{ grid-template-columns:repeat(2, 1fr); }
+    .steps{ grid-template-columns:1fr; gap:28px; }
+    .features{ grid-template-columns:1fr; }
+  }
+  @media (max-width:480px){
+    .grid12{ grid-template-columns:1fr; }
+    .wrap{ padding:0 20px; }
+  }
+</style>
+</head>
+<body>
+
+  <header>
+    <div class="wrap">
+      <div class="brand">FlyerPrompt <span>Studio</span></div>
+      <a class="nav-cta" href="./app.html">アプリを開く</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <div class="hero-label">イベントチラシ作成ツール</div>
+        <h1>チラシに要る<em>12のこと</em>、<br>抜けなく、迷わず。</h1>
+        <p class="lede">日時・会場・参加費・QRコードなど、イベントチラシに欠かせない情報をシートに整理するだけ。コピーとデザインのAI依頼文が、その場で仕上がります。</p>
+
+        <div class="cta-row">
+          <a class="cta-primary" href="./app.html">
+            <span class="qrbox" aria-hidden="true"></span>
+            アプリを開く
+          </a>
+          <span class="cta-note">無料・インストール不要・ブラウザだけで完結</span>
+        </div>
+
+        <ul class="feat-list">
+          <li>PDFや写真、貼り付けたテキストからAIが自動入力</li>
+          <li>申込URLを入れるだけでQRコードをその場で生成</li>
+          <li>コピー用・画像生成AI用の依頼文を自動でまとめて出力</li>
+        </ul>
+      </div>
+
+      <div class="mock-stage">
+        <div class="mock">
+          <div class="crop tl"></div><div class="crop tr"></div>
+          <div class="crop bl"></div><div class="crop br"></div>
+
+          <div class="mock-zone mock-top">
+            <div class="mtitle">FlyerPrompt Studio</div>
+            <div class="msub">チラシの土台を、その場で。</div>
+            <div class="mcopy">情報も、コピーも、抜けなく。</div>
+          </div>
+
+          <div class="mock-zone mock-mid">
+            <ul>
+              <li>12項目の充足率を自動チェック</li>
+              <li>コピー・デザインのAI依頼文を自動生成</li>
+              <li>ライブQRコードをその場で作成</li>
+            </ul>
+          </div>
+
+          <div class="mock-zone mock-bottom">
+            <div class="binfo">
+              <div><b>利用時間</b>：24時間・年中無休</div>
+              <div><b>料金</b>：無料</div>
+            </div>
+            <div class="bqr" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="colorbar"><span></span><span></span><span></span><span></span></div>
+
+  <section class="why">
+    <div class="wrap">
+      <div>
+        <p>チラシは、直前になって「参加費、書いてなかった」「QRコード、用意してない」と気づくもの。情報を思い出しながら書くと、抜け漏れが増えるうえ、コピーやデザインを考える余力もなくなります。</p>
+        <p>FlyerPrompt Studioは、チラシに必要な12項目を先に整理し、コピーライティングとデザインのためのAI向け依頼文を自動でまとめるツールです。あとは、お手持ちのAIツールに貼り付けるだけ。</p>
+      </div>
+      <div class="pullquote">情報を整えてから、はじめてデザインは動きだす。</div>
+    </div>
+  </section>
+
+  <div class="colorbar"><span></span><span></span><span></span><span></span></div>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <h2>チラシに欠かせない12項目</h2>
+        <p>抜けやすい項目ほど、あとで慌てるもの。フォームを埋めていくだけで、この12項目の充足率が自動で表示されます。</p>
+      </div>
+      <div class="grid12">
+        <div class="item"><span class="num">01</span><span class="label">タイトル＆コピー</span></div>
+        <div class="item"><span class="num">02</span><span class="label">日時・会場</span></div>
+        <div class="item"><span class="num">03</span><span class="label">会場地図・アクセス</span></div>
+        <div class="item"><span class="num">04</span><span class="label">参加費の表示</span></div>
+        <div class="item"><span class="num">05</span><span class="label">定員・締切日</span></div>
+        <div class="item"><span class="num">06</span><span class="label">申込方法／URL</span></div>
+        <div class="item"><span class="num">07</span><span class="label">QRコード</span></div>
+        <div class="item"><span class="num">08</span><span class="label">タイムテーブル</span></div>
+        <div class="item"><span class="num">09</span><span class="label">講師・登壇者名</span></div>
+        <div class="item"><span class="num">10</span><span class="label">持ち物・注意事項</span></div>
+        <div class="item"><span class="num">11</span><span class="label">SNS・タグ・問合せ</span></div>
+        <div class="item"><span class="num">12</span><span class="label">主催／後援／ロゴ</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="colorbar"><span></span><span></span><span></span><span></span></div>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <h2>つかいかた</h2>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="snum">01</div>
+          <h3>埋める</h3>
+          <p>フォームに情報を入力。PDFや写真、貼り付けたテキストからAIが自動で振り分けることもできます。</p>
+        </div>
+        <div class="step">
+          <div class="snum">02</div>
+          <h3>つくる</h3>
+          <p>コピーライティング用、デザイン用のAI依頼文が、入力内容に合わせて自動でまとまります。</p>
+        </div>
+        <div class="step">
+          <div class="snum">03</div>
+          <h3>わたす</h3>
+          <p>Geminiなど、お好きなAIツールに貼り付けて、コピーやデザイン案を仕上げます。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="colorbar"><span></span><span></span><span></span><span></span></div>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <h2>できること</h2>
+      </div>
+      <div class="features">
+        <div class="fcard">
+          <h3>資料から自動入力</h3>
+          <p>PDF企画書やチラシ画像、貼り付けたテキストをAIが読み取り、各項目に自動で振り分けます。</p>
+        </div>
+        <div class="fcard">
+          <h3>ライブQRコード</h3>
+          <p>申込URLを入力すると、その場でQRコードを生成。画像としてそのまま保存できます。</p>
+        </div>
+        <div class="fcard">
+          <h3>レイアウトを崩さない依頼文</h3>
+          <p>プレビューと同じ3分割構成を守るよう、画像生成AIへの指示文に組み込みます。</p>
+        </div>
+        <div class="fcard">
+          <h3>項目ごとに掲載を切り替え</h3>
+          <p>使わない項目は個別にオフに。チラシの構成に合わせて出力内容を調整できます。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <h2>次のチラシは、抜け漏れなく。</h2>
+      <div class="cta-row">
+        <a class="cta-primary" href="./app.html">
+          <span class="qrbox" aria-hidden="true"></span>
+          アプリを開く
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <span>FlyerPrompt Studio</span>
+      <a href="./app.html">アプリを開く</a>
+    </div>
+  </footer>
+
+</body>
+</html>
